@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real AI Content Detector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bar {
+            background: linear-gradient(90deg, #4ade80 0%, #fbbf24 50%, #ef4444 100%);
+            height: 10px;
+            transition: width 0.5s ease-in-out;
+        }
+        .analysis-card {
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-12 max-w-4xl">
+        <div class="text-center mb-12">
+            <h1 class="text-3xl font-bold text-gray-800 mb-4">Real AI Text Detector</h1>
+            <p class="text-gray-600">Analyzes text using statistical patterns to detect AI-generated content</p>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+            <textarea id="textInput" class="w-full h-64 p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Paste text here (min. 300 characters for best results)..."></textarea>
+            <div class="flex justify-between items-center mt-4">
+                <div class="text-sm text-gray-500" id="charCount">0 characters</div>
+                <button id="analyzeBtn" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed" disabled>Analyze</button>
+            </div>
+        </div>
+
+        <div id="resultsSection" class="hidden">
+            <div class="bg-white rounded-xl shadow-md p-6 mb-4">
+                <div class="flex justify-between mb-2">
+                    <span class="font-medium">Human-written</span>
+                    <span class="font-medium">AI-generated</span>
+                </div>
+                <div class="bg-gray-200 rounded-full h-3 mb-1">
+                    <div id="aiProbabilityBar" class="gradient-bar rounded-full" style="width: 50%;"></div>
+                </div>
+                <div id="probabilityText" class="text-center font-medium text-gray-700">Probability: --%</div>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- Perplexity Analysis -->
+                <div id="perplexityCard" class="analysis-card bg-white rounded-xl shadow-md p-6">
+                    <h3 class="font-bold text-lg mb-2">Perplexity Score</h3>
+                    <div class="text-4xl font-bold text-blue-600 mb-2" id="perplexityValue">--</div>
+                    <p class="text-sm text-gray-600">Measures how predictable the text is. Lower values suggest AI generation.</p>
+                </div>
+
+                <!-- Burstiness Analysis -->
+                <div id="burstinessCard" class="analysis-card bg-white rounded-xl shadow-md p-6">
+                    <h3 class="font-bold text-lg mb-2">Burstiness Score</h3>
+                    <div class="text-4xl font-bold text-purple-600 mb-2" id="burstinessValue">--</div>
+                    <p class="text-sm text-gray-600">Measures variation in sentence structure. More consistent patterns suggest AI.</p>
+                </div>
+
+                <!-- Vocabulary Analysis -->
+                <div id="vocabularyCard" class="analysis-card bg-white rounded-xl shadow-md p-6">
+                    <h3 class="font-bold text-lg mb-2">Vocabulary Score</h3>
+                    <div class="text-4xl font-bold text-green-600 mb-2" id="vocabularyValue">--</div>
+                    <p class="text-sm text-gray-600">Higher diversity suggests human authorship.</p>
+                </div>
+
+                <!-- Structure Analysis -->
+                <div id="structureCard" class="analysis-card bg-white rounded-xl shadow-md p-6">
+                    <h3 class="font-bold text-lg mb-2">Structure Score</h3>
+                    <div class="text-4xl font-bold text-amber-600 mb-2" id="structureValue">--</div>
+                    <p class="text-sm text-gray-600">Analyzes paragraph and sentence patterns.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const textInput = document.getElementById('textInput');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const charCount = document.getElementById('charCount');
+            const resultsSection = document.getElementById('resultsSection');
+            const aiProbabilityBar = document.getElementById('aiProbabilityBar');
+            const probabilityText = document.getElementById('probabilityText');
+
+            // Key metrics elements
+            const perplexityValue = document.getElementById('perplexityValue');
+            const burstinessValue = document.getElementById('burstinessValue');
+            const vocabularyValue = document.getElementById('vocabularyValue');
+            const structureValue = document.getElementById('structureValue');
+            const analysisCards = document.querySelectorAll('.analysis-card');
+
+            // Update character count
+            textInput.addEventListener('input', function() {
+                const count = textInput.value.length;
+                charCount.textContent = `${count} characters`;
+                analyzeBtn.disabled = count < 300;
+            });
+
+            analyzeBtn.addEventListener('click', function() {
+                analyzeText(textInput.value);
+            });
+
+            // Real text analysis functions
+            function analyzeText(text) {
+                if (text.length < 300) {
+                    alert('Please enter at least 300 characters for accurate analysis.');
+                    return;
+                }
+
+                analyzeBtn.disabled = true;
+                analyzeBtn.textContent = 'Analyzing...';
+
+                // Show loading state
+                resultsSection.classList.remove('hidden');
+                probabilityText.textContent = 'Analyzing...';
+                aiProbabilityBar.style.width = '50%';
+
+                // Process in small chunks to prevent UI freeze
+                setTimeout(() => {
+                    const results = calculateTextMetrics(text);
+                    displayResults(results);
+                    analyzeBtn.disabled = false;
+                    analyzeBtn.textContent = 'Re-analyze';
+                }, 100);
+            }
+
+            // Calculate actual text metrics
+            function calculateTextMetrics(text) {
+                // Tokenize text
+                const sentences = text.match(/[^\.!\?]+[\.!\?]+/g) || [];
+                const words = text.split(/\s+/).filter(w => w.length > 0);
+                const paragraphs = text.split(/\n\n+/).filter(p => p.trim().length > 0);
+                
+                // 1. Calculate perplexity (approximation)
+                const wordFreq = {};
+                words.forEach(word => {
+                    const lcWord = word.toLowerCase();
+                    wordFreq[lcWord] = (wordFreq[lcWord] || 0) + 1;
+                });
+                
+                const vocabSize = Object.keys(wordFreq).length;
+                const perplexity = words.length > 0 ? vocabSize / words.length * 10 : 0;
+                
+                // 2. Calculate burstiness
+                const sentenceLengths = sentences.map(s => s.split(/\s+/).length);
+                const avgSentenceLength = sentenceLengths.reduce((a, b) => a + b, 0) / sentenceLengths.length || 1;
+                const sentenceVariance = sentenceLengths.reduce((a, b) => a + Math.pow(b - avgSentenceLength, 2), 0) / sentenceLengths.length;
+                const burstiness = Math.sqrt(sentenceVariance) / avgSentenceLength;
+                
+                // 3. Calculate vocabulary diversity (type-token ratio)
+                const ttr = vocabSize / words.length;
+                
+                // 4. Structure analysis
+                const paragraphLengths = paragraphs.map(p => p.split(/\s+/).length);
+                const paragraphVariation = paragraphLengths.length > 1 ? 
+                    (Math.max(...paragraphLengths) - Math.min(...paragraphLengths)) / paragraphLengths.length : 0;
+                
+                // Combine metrics to get AI probability
+                const aiProbability = Math.min(100, Math.max(0, 
+                    50 - (perplexity * 1.5) + 
+                    (burstiness * -20) + 
+                    (ttr * -200) + 
+                    (paragraphVariation * -10)
+                ));
+
+                return {
+                    perplexity: perplexity.toFixed(1),
+                    burstiness: burstiness.toFixed(2),
+                    vocabulary: (ttr * 100).toFixed(1),
+                    structure: (paragraphVariation * 10).toFixed(1),
+                    aiProbability: aiProbability.toFixed(0)
+                };
+            }
+
+            function displayResults(results) {
+                // Update probability display
+                aiProbabilityBar.style.width = `${results.aiProbability}%`;
+                probabilityText.textContent = `Probability: ${results.aiProbability}% AI-generated`;
+                
+                // Update metric cards with animation
+                perplexityValue.textContent = results.perplexity;
+                burstinessValue.textContent = results.burstiness;
+                vocabularyValue.textContent = results.vocabulary;
+                structureValue.textContent = results.structure;
+                
+                // Animate cards in sequence
+                analysisCards.forEach((card, index) => {
+                    setTimeout(() => {
+                        card.style.opacity = '1';
+                        card.style.transform = 'translateY(0)';
+                    }, 100 * index);
+                });
+            }
+        });
+    </script>
+</body>
+</html>
